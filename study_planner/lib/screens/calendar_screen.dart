@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
-import 'package:intl/intl.dart';
-import '../models/task.dart';
+import '../models/task_model.dart';
 import '../services/storage_service.dart';
-import '../widgets/task_card.dart';
-import '../widgets/task_form_dialog.dart';
 
-// Screen with calendar showing all tasks
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
 
@@ -15,120 +11,100 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  final StorageService _storageService = StorageService();
-  List<Task> _allTasks = [];
   DateTime _focusedDay = DateTime.now();
-  DateTime _selectedDay = DateTime.now();
-  List<Task> _selectedDayTasks = [];
+  DateTime? _selectedDay;
+  final StorageService storage = StorageService();
+  List<Task> _selectedTasks = [];
+  Map<DateTime, List<Task>> _tasksByDate = {};
+  Set<DateTime> _datesWithTasks = {};
 
   @override
   void initState() {
     super.initState();
-    _loadTasks();
+    _selectedDay = DateTime.now();
+    _loadAllTasks();
   }
 
-  // Load all tasks from storage
-  Future<void> _loadTasks() async {
-    final tasks = await _storageService.loadTasks();
-    setState(() {
-      _allTasks = tasks;
-      _updateSelectedDayTasks();
-    });
-  }
+  Future<void> _loadAllTasks() async {
+    final allTasks = await storage.loadTasks();
+    final Map<DateTime, List<Task>> taskMap = {};
+    final Set<DateTime> dates = {};
 
-  // Get tasks for the selected day
-  void _updateSelectedDayTasks() {
-    final selectedDate = DateTime(
-      _selectedDay.year,
-      _selectedDay.month,
-      _selectedDay.day,
-    );
-    
-    _selectedDayTasks = _allTasks.where((task) {
-      final taskDate = DateTime(
-        task.dueDate.year,
-        task.dueDate.month,
-        task.dueDate.day,
-      );
-      return taskDate.isAtSameMomentAs(selectedDate);
-    }).toList();
-  }
-
-  // Get tasks for any day (used by calendar to show dots)
-  List<Task> _getTasksForDay(DateTime day) {
-    final dayDate = DateTime(day.year, day.month, day.day);
-    return _allTasks.where((task) {
-      final taskDate = DateTime(
-        task.dueDate.year,
-        task.dueDate.month,
-        task.dueDate.day,
-      );
-      return taskDate.isAtSameMomentAs(dayDate);
-    }).toList();
-  }
-
-  // When user taps a date
-  void _onDaySelected(DateTime selectedDay, DateTime focusedDay) {
-    setState(() {
-      _selectedDay = selectedDay;
-      _focusedDay = focusedDay;
-      _updateSelectedDayTasks();
-    });
-  }
-
-  // Edit task
-  Future<void> _editTask(Task task) async {
-    final updatedTask = await showDialog<Task>(
-      context: context,
-      builder: (context) => TaskFormDialog(task: task),
-    );
-
-    if (updatedTask != null) {
-      final index = _allTasks.indexWhere((t) => t.id == task.id);
-      if (index != -1) {
-        _allTasks[index] = updatedTask;
-        await _storageService.saveTasks(_allTasks);
-        _loadTasks();
+    for (var task in allTasks) {
+      final date = DateTime(task.dueDate.year, task.dueDate.month, task.dueDate.day);
+      if (taskMap[date] == null) {
+        taskMap[date] = [];
       }
+      taskMap[date]!.add(task);
+      dates.add(date);
+    }
+
+    setState(() {
+      _tasksByDate = taskMap;
+      _datesWithTasks = dates;
+    });
+
+    _loadTasksForSelectedDay();
+  }
+
+  Future<void> _loadTasksForSelectedDay() async {
+    if (_selectedDay != null) {
+      final tasks = await storage.getTasksByDate(_selectedDay!);
+      setState(() {
+        _selectedTasks = tasks;
+      });
     }
   }
 
-  // Delete task
-  Future<void> _deleteTask(Task task) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Task'),
-        content: const Text('Are you sure?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+  List<Task> _getTasksForDay(DateTime day) {
+    final dateKey = DateTime(day.year, day.month, day.day);
+    return _tasksByDate[dateKey] ?? [];
+  }
+
+  // Custom day builder to highlight dates with tasks
+  Widget? _cellBuilder(BuildContext context, DateTime day, DateTime focusedDay) {
+    final dateKey = DateTime(day.year, day.month, day.day);
+    final hasTasks = _datesWithTasks.contains(dateKey);
+    final isSelected = _selectedDay != null && isSameDay(_selectedDay, day);
+    final isToday = isSameDay(day, DateTime.now());
+
+    if (!hasTasks && !isSelected && !isToday) {
+      return null; // Use default styling
+    }
+
+    return Container(
+      margin: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? const Color(0xFF3A6444)
+            : isToday
+            ? const Color(0xFF60935D).withOpacity(0.2)
+            : hasTasks
+            ? const Color(0xFF8DA52F).withOpacity(0.15)
+            : null,
+        border: isToday && !isSelected
+            ? Border.all(color: const Color(0xFF60935D), width: 2)
+            : hasTasks && !isSelected
+            ? Border.all(color: const Color(0xFF8DA52F), width: 1.5)
+            : null,
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Text(
+          '${day.day}',
+          style: TextStyle(
+            color: isSelected
+                ? Colors.white
+                : isToday
+                ? const Color(0xFF3A6444)
+                : hasTasks
+                ? const Color(0xFF14342B)
+                : null,
+            fontWeight: hasTasks || isToday ? FontWeight.bold : FontWeight.normal,
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
+        ),
       ),
     );
-
-    if (confirm == true) {
-      _allTasks.removeWhere((t) => t.id == task.id);
-      await _storageService.saveTasks(_allTasks);
-      _loadTasks();
-    }
-  }
-
-  // Toggle completion
-  Future<void> _toggleComplete(Task task) async {
-    final index = _allTasks.indexWhere((t) => t.id == task.id);
-    if (index != -1) {
-      _allTasks[index] = task.copyWith(isCompleted: !task.isCompleted);
-      await _storageService.saveTasks(_allTasks);
-      _loadTasks();
-    }
   }
 
   @override
@@ -136,89 +112,236 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Calendar'),
-        backgroundColor: const Color(0xFF1A237E),
-        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
-          // Calendar widget from table_calendar package
-          TableCalendar(
-            firstDay: DateTime.utc(2020, 1, 1),
-            lastDay: DateTime.utc(2030, 12, 31),
-            focusedDay: _focusedDay,
-            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            onDaySelected: _onDaySelected,
-            eventLoader: _getTasksForDay,
-            calendarStyle: CalendarStyle(
-              todayDecoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.5),
-                shape: BoxShape.circle,
-              ),
-              selectedDecoration: const BoxDecoration(
-                color: Color(0xFF1A237E),
-                shape: BoxShape.circle,
-              ),
-              markerDecoration: const BoxDecoration(
-                color: Colors.amber,
-                shape: BoxShape.circle,
-              ),
-            ),
-            headerStyle: const HeaderStyle(
-              formatButtonVisible: false,
-              titleCentered: true,
-            ),
-          ),
-          
-          const Divider(height: 1),
-          
-          // Header showing selected date
           Container(
-            padding: const EdgeInsets.all(16),
-            color: Colors.grey[100],
-            child: Row(
-              children: [
-                const Icon(Icons.event, color: Color(0xFF1A237E)),
-                const SizedBox(width: 8),
-                Text(
-                  DateFormat('EEEE, MMMM d, yyyy').format(_selectedDay),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${_selectedDayTasks.length} ${_selectedDayTasks.length == 1 ? 'task' : 'tasks'}',
-                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
+            child: TableCalendar(
+              focusedDay: _focusedDay,
+              firstDay: DateTime.utc(2020, 1, 1),
+              lastDay: DateTime.utc(2030, 12, 31),
+              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+              onDaySelected: (selectedDay, focusedDay) {
+                setState(() {
+                  _selectedDay = selectedDay;
+                  _focusedDay = focusedDay;
+                });
+                _loadTasksForSelectedDay();
+              },
+              calendarStyle: CalendarStyle(
+                todayDecoration: BoxDecoration(
+                  color: const Color(0xFF60935D).withOpacity(0.3), // Asparagus light
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFF60935D), width: 2),
+                ),
+                selectedDecoration: const BoxDecoration(
+                  color: Color(0xFF3A6444), // Hunter green
+                  shape: BoxShape.circle,
+                ),
+                markerDecoration: const BoxDecoration(
+                  color: Color(0xFF8DA52F), // Apple green
+                  shape: BoxShape.circle,
+                ),
+                markersMaxCount: 1,
+                markersAlignment: Alignment.bottomCenter,
+              ),
+              headerStyle: HeaderStyle(
+                formatButtonVisible: false,
+                titleCentered: true,
+                titleTextStyle: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF14342B),
+                ),
+                leftChevronIcon: const Icon(
+                  Icons.chevron_left,
+                  color: Color(0xFF3A6444),
+                ),
+                rightChevronIcon: const Icon(
+                  Icons.chevron_right,
+                  color: Color(0xFF3A6444),
+                ),
+              ),
+              eventLoader: _getTasksForDay,
+            ),
           ),
-          
-          // Tasks for selected date
-          Expanded(
-            child: _selectedDayTasks.isEmpty
-                ? Center(
-                    child: Text(
-                      'No tasks for this date',
-                      style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: _selectedDayTasks.length,
-                    itemBuilder: (context, index) {
-                      final task = _selectedDayTasks[index];
-                      return TaskCard(
-                        task: task,
-                        onTap: () => _editTask(task),
-                        onDelete: () => _deleteTask(task),
-                        onToggleComplete: () => _toggleComplete(task),
-                      );
-                    },
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16.0),
+            decoration: BoxDecoration(
+              color: const Color(0xFF3A6444).withOpacity(0.05),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF3A6444),
+                    borderRadius: BorderRadius.circular(8),
                   ),
+                  child: const Icon(
+                    Icons.event_note,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _selectedDay == null
+                        ? 'Select a date'
+                        : 'Tasks for ${_formatDate(_selectedDay!)}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF14342B),
+                    ),
+                  ),
+                ),
+                if (_selectedTasks.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF60935D),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${_selectedTasks.length}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _selectedTasks.isEmpty
+                ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3A6444).withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.event_busy,
+                      size: 48,
+                      color: Color(0xFF3A6444),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No tasks for this day',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                ],
+              ),
+            )
+                : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _selectedTasks.length,
+              itemBuilder: (context, index) {
+                final task = _selectedTasks[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: task.isCompleted
+                            ? const Color(0xFF60935D).withOpacity(0.2)
+                            : const Color(0xFF3A6444).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        task.isCompleted ? Icons.check_circle : Icons.circle_outlined,
+                        color: task.isCompleted
+                            ? const Color(0xFF60935D)
+                            : const Color(0xFF3A6444),
+                      ),
+                    ),
+                    title: Text(
+                      task.title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                        decoration: task.isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
+                        color: task.isCompleted
+                            ? Colors.grey
+                            : const Color(0xFF14342B),
+                      ),
+                    ),
+                    subtitle: task.description != null
+                        ? Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        task.description!,
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 14,
+                        ),
+                      ),
+                    )
+                        : null,
+                    trailing: task.isCompleted
+                        ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF60935D).withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Done',
+                        style: TextStyle(
+                          color: Color(0xFF60935D),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    )
+                        : null,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
     );
+  }
+
+  String _formatDate(DateTime date) {
+    final months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 }

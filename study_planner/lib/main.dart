@@ -1,165 +1,100 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'screens/today_screen.dart';
 import 'screens/calendar_screen.dart';
-import 'screens/settings_screen.dart';
-import 'services/storage_service.dart';
-import 'models/task.dart';
+import 'screens/setting_screen.dart';
+import 'services/reminder_service.dart';
 
 void main() {
-  runApp(const StudyPlannerApp());
+  runApp(const MyApp());
 }
 
-class StudyPlannerApp extends StatelessWidget {
-  const StudyPlannerApp({super.key});
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Study Planner',
       debugShowCheckedModeBanner: false,
+      title: 'Study Planner App',
       theme: ThemeData(
-        primarySwatch: Colors.indigo,
-        useMaterial3: true,
+        primarySwatch: Colors.green,
+        primaryColor: const Color(0xFF3A6444), // Hunter green
+        scaffoldBackgroundColor: const Color(0xFFF5F9F6), // Light green-tinted background
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF3A6444),
+          primary: const Color(0xFF3A6444), // Hunter green
+          secondary: const Color(0xFF60935D), // Asparagus
+          tertiary: const Color(0xFF8DA52F), // Apple green
+          surface: Colors.white,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 2,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          color: Colors.white,
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF3A6444), // Hunter green
+          foregroundColor: Colors.white,
+          elevation: 0,
+          centerTitle: true,
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Color(0xFF60935D), // Asparagus green
+          foregroundColor: Colors.white,
+        ),
+        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+          backgroundColor: Colors.white,
+          selectedItemColor: Color(0xFF3A6444), // Hunter green
+          unselectedItemColor: Colors.grey,
+          type: BottomNavigationBarType.fixed,
+          elevation: 8,
+        ),
       ),
-      home: const MainScreen(),
+      home: const MainNavigationScreen(),
     );
   }
 }
 
-// Main screen with bottom navigation
-class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+class MainNavigationScreen extends StatefulWidget {
+  const MainNavigationScreen({super.key});
 
   @override
-  State<MainScreen> createState() => _MainScreenState();
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
-  final StorageService _storageService = StorageService();
-  bool _remindersEnabled = true;
+  final ReminderService _reminderService = ReminderService();
 
-  // The three screens
-  final List<Widget> _screens = const [
-    TodayScreen(),
-    CalendarScreen(),
-    SettingsScreen(),
+  final List<Widget> _screens = [
+    const TodayScreen(),
+    const CalendarScreen(),
+    const SettingsScreen(),
   ];
 
   @override
   void initState() {
     super.initState();
-    _checkReminders();
+    // Check for reminders when app starts
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkReminders();
+    });
   }
 
-  // Check for upcoming reminders when app opens
   Future<void> _checkReminders() async {
-    _remindersEnabled = await _storageService.loadReminderEnabled();
-    
-    if (!_remindersEnabled) return;
-
-    final tasks = await _storageService.loadTasks();
-    final now = DateTime.now();
-    
-    // Find tasks with reminders in the next hour
-    final upcomingTasks = tasks.where((task) {
-      if (task.reminderTime == null || task.isCompleted) return false;
-      
-      final difference = task.reminderTime!.difference(now);
-      return difference.inMinutes >= 0 && difference.inMinutes <= 60;
-    }).toList();
-
-    if (upcomingTasks.isNotEmpty && mounted) {
-      _showReminderDialog(upcomingTasks);
+    final tasks = await _reminderService.checkReminders();
+    if (tasks.isNotEmpty && mounted) {
+      await _reminderService.showReminderDialog(context, tasks);
     }
-  }
-
-  // Show popup for reminders
-  void _showReminderDialog(List<Task> tasks) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.notifications_active, color: Colors.amber[700]),
-            const SizedBox(width: 8),
-            const Text('Upcoming Reminders'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'You have ${tasks.length} ${tasks.length == 1 ? 'task' : 'tasks'} coming up:',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            ...tasks.map((task) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  const Icon(Icons.alarm, size: 16, color: Colors.grey),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.title,
-                          style: const TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                        if (task.reminderTime != null)
-                          Text(
-                            DateFormat('h:mm a').format(task.reminderTime!),
-                            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              setState(() => _currentIndex = 0);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.black,
-            ),
-            child: const Text('View Tasks'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        selectedItemColor: const Color(0xFF1A237E),
-        unselectedItemColor: Colors.grey,
+        onTap: (index) => setState(() => _currentIndex = index),
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.today),

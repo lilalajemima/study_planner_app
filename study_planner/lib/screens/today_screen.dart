@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import '../models/task.dart';
+import '../models/task_model.dart';
 import '../services/storage_service.dart';
-import '../widgets/task_card.dart';
-import '../widgets/task_form_dialog.dart';
+import '../widgets/task_dialog.dart';
 
-// Screen showing today's tasks
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
@@ -14,182 +11,211 @@ class TodayScreen extends StatefulWidget {
 }
 
 class _TodayScreenState extends State<TodayScreen> {
-  final StorageService _storageService = StorageService();
-  List<Task> _allTasks = [];
-  List<Task> _todayTasks = [];
-  bool _isLoading = true;
+  final StorageService storage = StorageService();
+  List<Task> todayTasks = [];
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadTasks();
+    loadTodayTasks();
   }
 
-  // Load tasks from storage and filter for today
-  Future<void> _loadTasks() async {
-    setState(() => _isLoading = true);
-    
-    final tasks = await _storageService.loadTasks();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    
+  Future<void> loadTodayTasks() async {
     setState(() {
-      _allTasks = tasks;
-      // Filter tasks that are due today
-      _todayTasks = tasks.where((task) {
-        final taskDate = DateTime(
-          task.dueDate.year,
-          task.dueDate.month,
-          task.dueDate.day,
-        );
-        return taskDate.isAtSameMomentAs(today);
-      }).toList();
-      _isLoading = false;
+      isLoading = true;
+    });
+
+    final today = DateTime.now();
+    final tasks = await storage.getTasksByDate(today);
+
+    setState(() {
+      todayTasks = tasks;
+      isLoading = false;
     });
   }
 
-  // Show dialog to create new task
-  Future<void> _addTask() async {
-    final task = await showDialog<Task>(
+  void showAddDialog() {
+    showDialog(
       context: context,
-      builder: (context) => const TaskFormDialog(),
-    );
-
-    if (task != null) {
-      _allTasks.add(task);
-      await _storageService.saveTasks(_allTasks);
-      _loadTasks();
-    }
-  }
-
-  // Show dialog to edit task
-  Future<void> _editTask(Task task) async {
-    final updatedTask = await showDialog<Task>(
-      context: context,
-      builder: (context) => TaskFormDialog(task: task),
-    );
-
-    if (updatedTask != null) {
-      final index = _allTasks.indexWhere((t) => t.id == task.id);
-      if (index != -1) {
-        _allTasks[index] = updatedTask;
-        await _storageService.saveTasks(_allTasks);
-        _loadTasks();
-      }
-    }
-  }
-
-  // Delete task with confirmation
-  Future<void> _deleteTask(Task task) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Task'),
-        content: const Text('Are you sure you want to delete this task?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
+      builder: (context) => TaskDialog(
+        onSave: (task) async {
+          await storage.addTask(task);
+          loadTodayTasks();
+        },
       ),
     );
-
-    if (confirm == true) {
-      _allTasks.removeWhere((t) => t.id == task.id);
-      await _storageService.saveTasks(_allTasks);
-      _loadTasks();
-    }
   }
 
-  // Toggle whether task is completed
-  Future<void> _toggleComplete(Task task) async {
-    final index = _allTasks.indexWhere((t) => t.id == task.id);
-    if (index != -1) {
-      _allTasks[index] = task.copyWith(isCompleted: !task.isCompleted);
-      await _storageService.saveTasks(_allTasks);
-      _loadTasks();
-    }
+  void toggleComplete(Task task) async {
+    task.isCompleted = !task.isCompleted;
+    await storage.updateTask(task);
+    loadTodayTasks();
+  }
+
+  void deleteTask(String id) async {
+    await storage.deleteTask(id);
+    loadTodayTasks();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Today'),
-        backgroundColor: const Color(0xFF1A237E),
-        foregroundColor: Colors.white,
+        title: const Text("Today's Tasks"),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Date header
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  color: Colors.grey[100],
-                  child: Row(
-                    children: [
-                      const Icon(Icons.today, color: Color(0xFF1A237E)),
-                      const SizedBox(width: 8),
-                      Text(
-                        DateFormat('EEEE, MMMM d').format(DateTime.now()),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF3A6444)))
+          : todayTasks.isEmpty
+          ? buildEmptyState()
+          : buildTaskList(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: showAddDialog,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF3A6444).withOpacity(0.1),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(48.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3A6444).withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.task_alt,
+                  size: 64,
+                  color: Color(0xFF3A6444),
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                "No tasks for today!",
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF14342B),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                "Tap the + button to add a new task",
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget buildTaskList() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: ListView.builder(
+        itemCount: todayTasks.length,
+        itemBuilder: (context, index) {
+          final task = todayTasks[index];
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              leading: Checkbox(
+                value: task.isCompleted,
+                onChanged: (value) => toggleComplete(task),
+                activeColor: const Color(0xFF60935D),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              title: Text(
+                task.title,
+                style: TextStyle(
+                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  color: task.isCompleted ? Colors.grey : const Color(0xFF14342B),
+                ),
+              ),
+              subtitle: task.description != null
+                  ? Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  task.description!,
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontSize: 14,
                   ),
                 ),
-                
-                // List of tasks
-                Expanded(
-                  child: _todayTasks.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.task_alt,
-                                size: 64,
-                                color: Colors.grey[400],
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No tasks for today',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.builder(
-                          itemCount: _todayTasks.length,
-                          itemBuilder: (context, index) {
-                            final task = _todayTasks[index];
-                            return TaskCard(
-                              task: task,
-                              onTap: () => _editTask(task),
-                              onDelete: () => _deleteTask(task),
-                              onToggleComplete: () => _toggleComplete(task),
-                            );
-                          },
-                        ),
-                ),
-              ],
+              )
+                  : null,
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                color: Colors.red[400],
+                onPressed: () => _confirmDelete(task.id),
+              ),
             ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addTask,
-        backgroundColor: Colors.amber,
-        child: const Icon(Icons.add, color: Colors.black),
+          );
+        },
+      ),
+    );
+  }
+
+  void _confirmDelete(String id) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Task'),
+        content: const Text('Are you sure you want to delete this task?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: Colors.grey[600]),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              deleteTask(id);
+              Navigator.pop(context);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red[400],
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
