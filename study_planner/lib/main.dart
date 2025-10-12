@@ -4,10 +4,14 @@ import 'screens/calendar_screen.dart';
 import 'screens/setting_screen.dart';
 import 'services/reminder_service.dart';
 
+/// Main entry point for the app
+/// Initializes the app and sets up the main navigation structure
 void main() {
   runApp(const MyApp());
 }
 
+/// Root widget of the app 
+/// Configures the overall theme and material app structure
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -18,13 +22,13 @@ class MyApp extends StatelessWidget {
       title: 'Study Planner App',
       theme: ThemeData(
         primarySwatch: Colors.green,
-        primaryColor: const Color(0xFF3A6444), // Hunter green
-        scaffoldBackgroundColor: const Color(0xFFF5F9F6), // Light green-tinted background
+        primaryColor: const Color(0xFF3A6444), // Hunter green is the main brand color 
+        scaffoldBackgroundColor: const Color(0xFFF5F9F6), // Light green background for easy viewing 
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF3A6444),
-          primary: const Color(0xFF3A6444), // Hunter green
-          secondary: const Color(0xFF60935D), // Asparagus
-          tertiary: const Color(0xFF8DA52F), // Apple green
+          primary: const Color(0xFF3A6444), 
+          secondary: const Color(0xFF60935D), // Asparagus for secondary elements 
+          tertiary: const Color(0xFF8DA52F), // Apple green for accents
           surface: Colors.white,
         ),
         cardTheme: CardThemeData(
@@ -33,18 +37,18 @@ class MyApp extends StatelessWidget {
           color: Colors.white,
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF3A6444), // Hunter green
+          backgroundColor: Color(0xFF3A6444), 
           foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: true,
         ),
         floatingActionButtonTheme: const FloatingActionButtonThemeData(
-          backgroundColor: Color(0xFF60935D), // Asparagus green
+          backgroundColor: Color(0xFF60935D), 
           foregroundColor: Colors.white,
         ),
         bottomNavigationBarTheme: const BottomNavigationBarThemeData(
           backgroundColor: Colors.white,
-          selectedItemColor: Color(0xFF3A6444), // Hunter green
+          selectedItemColor: Color(0xFF3A6444), 
           unselectedItemColor: Colors.grey,
           type: BottomNavigationBarType.fixed,
           elevation: 8,
@@ -55,6 +59,8 @@ class MyApp extends StatelessWidget {
   }
 }
 
+/// Main navigation container that manages bottom navigation between the 3 screens
+/// Handles screen switching and initial reminder checks when you start the app
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
@@ -65,6 +71,8 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   final ReminderService _reminderService = ReminderService();
+
+  // List of the 3 main screens
 
   final List<Widget> _screens = [
     const TodayScreen(),
@@ -91,10 +99,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: _screens[_currentIndex], // Display the current screen based on the selected index
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+        onTap: (index) => setState(() => _currentIndex = index), // Update index by tapping the bar
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.today),

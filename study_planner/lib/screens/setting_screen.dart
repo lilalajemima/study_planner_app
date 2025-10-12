@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Settings screen for app configuration and data management
+/// Provides reminder controls and data management options
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -9,21 +11,23 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _remindersEnabled = true;
+  bool _remindersEnabled = true; // Tracks reminder setting state
 
   @override
   void initState() {
     super.initState();
-    _loadSettings();
+    _loadSettings(); // Load saved settings on initialization
   }
 
+  /// Loads user settings from shared preferences
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _remindersEnabled = prefs.getBool('reminders_enabled') ?? true;
+      _remindersEnabled = prefs.getBool('reminders_enabled') ?? true; // Default to enabled
     });
   }
 
+  /// Saves reminder setting to persistent storage
   Future<void> _saveRemindersSetting(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('reminders_enabled', value);
@@ -31,6 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _remindersEnabled = value;
     });
 
+    // Show confirmation feedback
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -43,9 +48,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Deletes all tasks from storage 
   Future<void> _deleteAllTasks() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('tasks');
+    await prefs.remove('tasks'); e
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -65,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// Shows confirmation dialog before deleting all tasks uses themed red for destructive action
   void _confirmDeleteAllTasks() {
     showDialog(
       context: context,
@@ -80,7 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               child: const Icon(
                 Icons.warning_amber_rounded,
-                color: Colors.red,
+                color: Colors.red, 
               ),
             ),
             const SizedBox(width: 12),
@@ -93,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context), // Cancel operation
             child: Text(
               'Cancel',
               style: TextStyle(
@@ -105,10 +112,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              _deleteAllTasks();
+              _deleteAllTasks(); // Confirm deletion
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: Colors.red, 
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -136,6 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 12),
+            // Reminders settings card
             Card(
               child: Column(
                 children: [
@@ -169,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     trailing: Switch(
                       value: _remindersEnabled,
-                      onChanged: _saveRemindersSetting,
+                      onChanged: _saveRemindersSetting, // Toggle reminder setting
                       activeColor: const Color(0xFF60935D),
                     ),
                   ),
@@ -177,6 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            // Storage information card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -210,7 +219,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                               SizedBox(height: 4),
                               Text(
-                                'Shared Preferences',
+                                'Shared Preferences', // Current storage implementation
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -227,6 +236,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 24),
             const SizedBox(height: 12),
+            // Data management card 
             Card(
               child: ListTile(
                 leading: Container(
@@ -237,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   child: const Icon(
                     Icons.delete_sweep,
-                    color: Colors.red,
+                    color: Colors.red, 
                   ),
                 ),
                 title: const Text(
@@ -245,7 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
-                    color: Colors.red,
+                    color: Colors.red, 
                   ),
                 ),
                 subtitle: Text(
@@ -260,7 +270,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: Colors.red,
                   size: 16,
                 ),
-                onTap: _confirmDeleteAllTasks,
+                onTap: _confirmDeleteAllTasks, 
               ),
             ),
           ],
@@ -269,6 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Builds section headers for the  settings categories
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4),

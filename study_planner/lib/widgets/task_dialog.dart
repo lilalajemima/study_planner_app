@@ -3,8 +3,10 @@ import 'package:uuid/uuid.dart';
 import 'package:intl/intl.dart';
 import '../models/task_model.dart';
 
+/// Dialog widget for creating a new task
+/// This includes fields for title, description, due date, and optional reminder time
 class TaskDialog extends StatefulWidget {
-  final Function(Task) onSave;
+  final Function(Task) onSave; // Callback function to handle task saving
 
   const TaskDialog({super.key, required this.onSave});
 
@@ -18,9 +20,10 @@ class _TaskDialogState extends State<TaskDialog> {
   final TextEditingController dateController = TextEditingController();
   final TextEditingController timeController = TextEditingController();
 
-  DateTime? selectedDate;
-  TimeOfDay? selectedTime;
+  DateTime? selectedDate;  // Stores selected due date
+  TimeOfDay? selectedTime; // Stores selected reminder time
 
+  /// Opens date picker dialog and updates selected date
   Future<void> pickDate() async {
     DateTime? picked = await showDatePicker(
       context: context,
@@ -31,7 +34,7 @@ class _TaskDialogState extends State<TaskDialog> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF3A6444), // Hunter green
+              primary: Color(0xFF3A6444), 
               onPrimary: Colors.white,
               surface: Colors.white,
             ),
@@ -49,6 +52,7 @@ class _TaskDialogState extends State<TaskDialog> {
     }
   }
 
+  /// Opens time picker dialog and updates selected time
   Future<void> pickTime() async {
     TimeOfDay? picked = await showTimePicker(
       context: context,
@@ -57,7 +61,7 @@ class _TaskDialogState extends State<TaskDialog> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF3A6444), // Hunter green
+              primary: Color(0xFF3A6444), 
               onPrimary: Colors.white,
               surface: Colors.white,
             ),
@@ -75,7 +79,10 @@ class _TaskDialogState extends State<TaskDialog> {
     }
   }
 
+  /// Validates input and creates new task 
+  /// Shows error messages for missing required fields
   void saveTask() {
+    // Validate required title
     if (titleController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -94,6 +101,7 @@ class _TaskDialogState extends State<TaskDialog> {
       return;
     }
 
+    // Validate required date 
     if (selectedDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -112,6 +120,7 @@ class _TaskDialogState extends State<TaskDialog> {
       return;
     }
 
+    // Combine selected date and time into a single DateTime for reminder
     DateTime? reminderDateTime;
     if (selectedTime != null) {
       reminderDateTime = DateTime(
@@ -123,6 +132,7 @@ class _TaskDialogState extends State<TaskDialog> {
       );
     }
 
+    // Create new task object with unique ID
     final task = Task(
       id: const Uuid().v4(),
       title: titleController.text.trim(),
@@ -133,8 +143,8 @@ class _TaskDialogState extends State<TaskDialog> {
       reminderTime: reminderDateTime,
     );
 
-    widget.onSave(task);
-    Navigator.pop(context);
+    widget.onSave(task); // Trigger save callback
+    Navigator.pop(context); // Close dialog
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -152,6 +162,7 @@ class _TaskDialogState extends State<TaskDialog> {
     );
   }
 
+// Builds the dialog UI
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -167,6 +178,7 @@ class _TaskDialogState extends State<TaskDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Header with icon and title for the dialog
               Row(
                 children: [
                   Container(
@@ -195,6 +207,8 @@ class _TaskDialogState extends State<TaskDialog> {
                 ],
               ),
               const SizedBox(height: 24),
+
+              // Title input field
               TextField(
                 controller: titleController,
                 decoration: InputDecoration(
@@ -215,6 +229,8 @@ class _TaskDialogState extends State<TaskDialog> {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // Description input field
               TextField(
                 controller: descriptionController,
                 decoration: InputDecoration(
@@ -236,6 +252,8 @@ class _TaskDialogState extends State<TaskDialog> {
                 maxLines: 3,
               ),
               const SizedBox(height: 16),
+
+              // Due date input field with date picker
               TextField(
                 controller: dateController,
                 decoration: InputDecoration(
@@ -258,6 +276,8 @@ class _TaskDialogState extends State<TaskDialog> {
                 onTap: pickDate,
               ),
               const SizedBox(height: 16),
+
+              // Reminder time input field with time picker
               TextField(
                 controller: timeController,
                 decoration: InputDecoration(
@@ -280,6 +300,8 @@ class _TaskDialogState extends State<TaskDialog> {
                 onTap: pickTime,
               ),
               const SizedBox(height: 24),
+
+              // Action buttons which are  Cancel and Save
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -336,6 +358,7 @@ class _TaskDialogState extends State<TaskDialog> {
 
   @override
   void dispose() {
+    // Dispose controllers to free resources
     titleController.dispose();
     descriptionController.dispose();
     dateController.dispose();

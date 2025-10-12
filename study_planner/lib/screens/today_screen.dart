@@ -3,6 +3,8 @@ import '../models/task_model.dart';
 import '../services/storage_service.dart';
 import '../widgets/task_dialog.dart';
 
+/// Screen displaying tasks due for the day currently
+/// Provides task management features  (add, complete, delete)
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
@@ -12,15 +14,16 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   final StorageService storage = StorageService();
-  List<Task> todayTasks = [];
-  bool isLoading = true;
+  List<Task> todayTasks = []; // Stores tasks for today
+  bool isLoading = true; // Tracks loading state for better UX
 
   @override
   void initState() {
     super.initState();
-    loadTodayTasks();
+    loadTodayTasks(); // Load tasks when screen initializes
   }
 
+  /// Loads tasks for the current date from storage
   Future<void> loadTodayTasks() async {
     setState(() {
       isLoading = true;
@@ -31,33 +34,37 @@ class _TodayScreenState extends State<TodayScreen> {
 
     setState(() {
       todayTasks = tasks;
-      isLoading = false;
+      isLoading = false; 
     });
   }
 
+  /// Shows task creation dialog and handles task saving
   void showAddDialog() {
     showDialog(
       context: context,
       builder: (context) => TaskDialog(
         onSave: (task) async {
           await storage.addTask(task);
-          loadTodayTasks();
+          loadTodayTasks(); // Refreshes the task list after adding
         },
       ),
     );
   }
 
+  /// Toggles task completion status and updates storage
   void toggleComplete(Task task) async {
     task.isCompleted = !task.isCompleted;
     await storage.updateTask(task);
-    loadTodayTasks();
+    loadTodayTasks(); // Refreshes  to show updated status of a task 
   }
 
+  /// Deletes a task by ID from storage
   void deleteTask(String id) async {
     await storage.deleteTask(id);
-    loadTodayTasks();
+    loadTodayTasks(); // Refreshes the list after deleting the task
   }
 
+  // Builds the main UI for the today screen 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -67,15 +74,16 @@ class _TodayScreenState extends State<TodayScreen> {
       body: isLoading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF3A6444)))
           : todayTasks.isEmpty
-          ? buildEmptyState()
-          : buildTaskList(),
+          ? buildEmptyState() // Show empty state when  they are no tasks
+          : buildTaskList(), // Show task list when tasks exist
       floatingActionButton: FloatingActionButton(
-        onPressed: showAddDialog,
+        onPressed: showAddDialog, // Open task creation dialog
         child: const Icon(Icons.add),
       ),
     );
   }
 
+  /// Builds empty state UI when no tasks are scheduled for today 
   Widget buildEmptyState() {
     return Center(
       child: Padding(
@@ -97,6 +105,7 @@ class _TodayScreenState extends State<TodayScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // indicator for empty state
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -134,6 +143,7 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  /// Builds scrollable list of today's tasks
   Widget buildTaskList() {
     return Padding(
       padding: const EdgeInsets.all(16.0),
@@ -147,7 +157,7 @@ class _TodayScreenState extends State<TodayScreen> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               leading: Checkbox(
                 value: task.isCompleted,
-                onChanged: (value) => toggleComplete(task),
+                onChanged: (value) => toggleComplete(task), // Toggle completion
                 activeColor: const Color(0xFF60935D),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
@@ -156,7 +166,7 @@ class _TodayScreenState extends State<TodayScreen> {
               title: Text(
                 task.title,
                 style: TextStyle(
-                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                  decoration: task.isCompleted ? TextDecoration.lineThrough : null, // Strikethrough for completed
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
                   color: task.isCompleted ? Colors.grey : const Color(0xFF14342B),
@@ -177,7 +187,7 @@ class _TodayScreenState extends State<TodayScreen> {
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 color: Colors.red[400],
-                onPressed: () => _confirmDelete(task.id),
+                onPressed: () => _confirmDelete(task.id), // Show delete confirmation
               ),
             ),
           );
@@ -186,6 +196,7 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  /// Shows confirmation dialog before deleting a task
   void _confirmDelete(String id) {
     showDialog(
       context: context,
@@ -195,7 +206,7 @@ class _TodayScreenState extends State<TodayScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context), // Cancel deletion
             child: Text(
               'Cancel',
               style: TextStyle(color: Colors.grey[600]),
@@ -203,7 +214,7 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              deleteTask(id);
+              deleteTask(id); // Confirm deletion
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(
